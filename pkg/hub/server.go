@@ -33,9 +33,9 @@ func NewServer(hub *Hub, logger types.ILogger, rdb *redis.Client) *Server {
 
 func (s *Server) Handler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		userID := r.URL.Query().Get("user_id")
-		if userID == "" {
-			http.Error(w, "missing user_id", http.StatusBadRequest)
+		connectionID := r.URL.Query().Get("connection_id")
+		if connectionID == "" {
+			http.Error(w, "missing connection_id", http.StatusBadRequest)
 			return
 		}
 
@@ -56,7 +56,7 @@ func (s *Server) Handler() http.HandlerFunc {
 			return
 		}
 
-		clientID := fmt.Sprintf("%s-%d", userID, time.Now().UnixNano())
+		clientID := fmt.Sprintf("%s-%d", connectionID, time.Now().UnixNano())
 
 		// Tạo Callback để xử lý khi FE gửi lệnh
 		onMessage := func(uid string, msg []byte) {
@@ -67,12 +67,12 @@ func (s *Server) Handler() http.HandlerFunc {
 				s.logger.Error(fmt.Sprintf("Failed to publish command to Redis: %v", err))
 			}
 		}
-		c := client.New(clientID, userID, conn, onMessage, s.logger)
+		c := client.New(clientID, connectionID, conn, onMessage, s.logger)
 		s.hub.Register(c, rooms)
 
 		go c.WritePump()
 		go c.ReadPump(s.hub.Unregister)
 
-		s.logger.Info(fmt.Sprintf("WS connected: user=%s client=%s rooms=%v", userID, clientID, rooms))
+		s.logger.Info(fmt.Sprintf("WS connected: connectionID=%s client=%s rooms=%v", connectionID, clientID, rooms))
 	}
 }

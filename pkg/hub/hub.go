@@ -21,9 +21,9 @@ type Options struct {
 type Hub struct {
 	mu sync.RWMutex
 
-	clients map[string]types.IClient
-	byUser  map[string]map[string]types.IClient
-	rooms   map[string]map[string]types.IClient
+	clients        map[string]types.IClient
+	byConnectionID map[string]map[string]types.IClient
+	rooms          map[string]map[string]types.IClient
 
 	logger types.ILogger
 
@@ -54,9 +54,9 @@ func NewWithOptions(logger types.ILogger, opts Options) *Hub {
 	}
 
 	return &Hub{
-		clients: make(map[string]types.IClient),
-		byUser:  make(map[string]map[string]types.IClient),
-		rooms:   make(map[string]map[string]types.IClient),
+		clients:        make(map[string]types.IClient),
+		byConnectionID: make(map[string]map[string]types.IClient),
+		rooms:          make(map[string]map[string]types.IClient),
 
 		logger: logger,
 
@@ -72,15 +72,15 @@ func NewWithOptions(logger types.ILogger, opts Options) *Hub {
 }
 func (h *Hub) registerClient(c types.IClient, rooms []string) {
 	clientID := c.ID()
-	userID := c.UserID()
+	connectionID := c.ConnectionID()
 
 	h.clients[clientID] = c
 
-	if h.byUser[userID] == nil {
-		h.byUser[userID] = make(map[string]types.IClient)
+	if h.byConnectionID[connectionID] == nil {
+		h.byConnectionID[connectionID] = make(map[string]types.IClient)
 	}
 
-	h.byUser[userID][clientID] = c
+	h.byConnectionID[connectionID][clientID] = c
 
 	for _, roomID := range rooms {
 		if h.rooms[roomID] == nil {
@@ -91,8 +91,8 @@ func (h *Hub) registerClient(c types.IClient, rooms []string) {
 	}
 
 	h.logger.Info(fmt.Sprintf(
-		"client registered: user=%s client=%s rooms=%v",
-		userID,
+		"client registered: connectionID=%s client=%s rooms=%v",
+		connectionID,
 		clientID,
 		rooms,
 	))
@@ -100,15 +100,15 @@ func (h *Hub) registerClient(c types.IClient, rooms []string) {
 
 func (h *Hub) unregisterClient(c types.IClient) {
 	clientID := c.ID()
-	userID := c.UserID()
+	connectionID := c.ConnectionID()
 
 	delete(h.clients, clientID)
 
-	if userClients := h.byUser[userID]; userClients != nil {
-		delete(userClients, clientID)
+	if connectionClients := h.byConnectionID[connectionID]; connectionClients != nil {
+		delete(connectionClients, clientID)
 
-		if len(userClients) == 0 {
-			delete(h.byUser, userID)
+		if len(connectionClients) == 0 {
+			delete(h.byConnectionID, connectionID)
 		}
 	}
 
@@ -121,8 +121,8 @@ func (h *Hub) unregisterClient(c types.IClient) {
 	}
 
 	h.logger.Info(fmt.Sprintf(
-		"client unregistered: user=%s client=%s",
-		userID,
+		"client unregistered: connectionID=%s client=%s",
+		connectionID,
 		clientID,
 	))
 }
@@ -217,26 +217,26 @@ func (h *Hub) cleanup() {
 		_ = c.Close()
 	}
 	h.clients = make(map[string]types.IClient)
-	h.byUser = make(map[string]map[string]types.IClient)
+	h.byConnectionID = make(map[string]map[string]types.IClient)
 	h.rooms = make(map[string]map[string]types.IClient)
 }
 
-func (h *Hub) JoinRoom(userID, roomID string) {
+func (h *Hub) JoinRoom(connectionID, roomID string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.rooms[roomID] == nil {
 		h.rooms[roomID] = make(map[string]types.IClient)
 	}
-	for _, c := range h.byUser[userID] {
+	for _, c := range h.byConnectionID[connectionID] {
 		h.rooms[roomID][c.ID()] = c
 	}
 }
 
-func (h *Hub) LeaveRoom(userID, roomID string) {
+func (h *Hub) LeaveRoom(connectionID, roomID string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if set := h.rooms[roomID]; set != nil {
-		for _, c := range h.byUser[userID] {
+		for _, c := range h.byConnectionID[connectionID] {
 			delete(set, c.ID())
 		}
 		if len(set) == 0 {

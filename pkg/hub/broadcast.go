@@ -2,7 +2,6 @@ package hub
 
 import (
 	"fmt"
-
 	"github.com/DVV-15324/witches-realtime/pkg/model"
 	"github.com/DVV-15324/witches-realtime/pkg/types"
 )
@@ -18,14 +17,13 @@ func (h *Hub) handleBroadcast(data []byte) {
 		return
 	}
 	h.logger.Info(fmt.Sprintf(
-		"[BROADCAST] ROUTING | type=%s target=%s room=%s except=%s",
-		msg.Type,
+		"[BROADCAST] ROUTING | target=%s room=%s except=%s",
 		msg.TargetID,
 		msg.RoomID,
 		msg.Except,
 	))
 	if msg.TargetID != "" {
-		h.broadcastToUser(msg.TargetID, data)
+		h.broadcastToConnectionID(msg.TargetID, data)
 		return
 	}
 	if msg.RoomID != "" {
@@ -43,9 +41,9 @@ func (h *Hub) handleBroadcast(data []byte) {
 	}
 }
 
-func (h *Hub) broadcastToUser(userID string, data []byte) {
+func (h *Hub) broadcastToConnectionID(connectionID string, data []byte) {
 	h.mu.RLock()
-	clients := h.byUser[userID]
+	clients := h.byConnectionID[connectionID]
 	targets := make([]types.IClient, 0, len(clients))
 	for _, c := range clients {
 		targets = append(targets, c)
@@ -68,11 +66,11 @@ func (h *Hub) broadcastAll(data []byte) {
 	}
 }
 
-func (h *Hub) broadcastAllExcept(exceptUserID string, data []byte) {
+func (h *Hub) broadcastAllExcept(exceptConnectionID string, data []byte) {
 	h.mu.RLock()
 	clients := make([]types.IClient, 0, len(h.clients))
 	for _, c := range h.clients {
-		if c.UserID() != exceptUserID {
+		if c.ConnectionID() != exceptConnectionID {
 			clients = append(clients, c)
 		}
 	}
@@ -95,12 +93,12 @@ func (h *Hub) broadcastRoom(roomID string, data []byte) {
 	}
 }
 
-func (h *Hub) broadcastRoomExcept(roomID, exceptUserID string, data []byte) {
+func (h *Hub) broadcastRoomExcept(roomID, exceptConnectionID string, data []byte) {
 	h.mu.RLock()
 	set := h.rooms[roomID]
 	clients := make([]types.IClient, 0, len(set))
 	for _, c := range set {
-		if c.UserID() != exceptUserID {
+		if c.ConnectionID() != exceptConnectionID {
 			clients = append(clients, c)
 		}
 	}

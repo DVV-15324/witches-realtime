@@ -9,7 +9,7 @@ type ILogger interface {
 
 type IClient interface {
 	ID() string
-	UserID() string
+	ConnectionID() string
 	Send(data []byte) error
 	Close() error
 }

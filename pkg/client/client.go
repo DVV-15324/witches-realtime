@@ -10,28 +10,28 @@ import (
 )
 
 // Thêm kiểu dữ liệu cho callback
-type MessageHandler func(userID string, msg []byte)
+type MessageHandler func(connectionID string, msg []byte)
 
 type Client struct {
-	id        string
-	userID    string
-	conn      *websocket.Conn
-	send      chan []byte
-	logger    types.ILogger
-	closed    chan struct{}
-	closeOnce sync.Once
-	onMessage MessageHandler
+	id           string
+	connectionID string
+	conn         *websocket.Conn
+	send         chan []byte
+	logger       types.ILogger
+	closed       chan struct{}
+	closeOnce    sync.Once
+	onMessage    MessageHandler
 }
 
-func New(id, userID string, conn *websocket.Conn, onMessage MessageHandler, logger types.ILogger) *Client {
+func New(id, connectionID string, conn *websocket.Conn, onMessage MessageHandler, logger types.ILogger) *Client {
 	return &Client{
-		id:        id,
-		userID:    userID,
-		conn:      conn,
-		send:      make(chan []byte, 256),
-		logger:    logger,
-		closed:    make(chan struct{}),
-		onMessage: onMessage,
+		id:           id,
+		connectionID: connectionID,
+		conn:         conn,
+		send:         make(chan []byte, 256),
+		logger:       logger,
+		closed:       make(chan struct{}),
+		onMessage:    onMessage,
 	}
 }
 
@@ -44,8 +44,8 @@ func (c *Client) Close() error {
 	return err
 }
 
-func (c *Client) ID() string     { return c.id }
-func (c *Client) UserID() string { return c.userID }
+func (c *Client) ID() string           { return c.id }
+func (c *Client) ConnectionID() string { return c.connectionID }
 
 func (c *Client) Send(data []byte) error {
 	select {
@@ -107,7 +107,7 @@ func (c *Client) ReadPump(onClose func(types.IClient)) {
 			return
 		}
 		if len(msg) > 0 && c.onMessage != nil {
-			c.onMessage(c.userID, msg)
+			c.onMessage(c.connectionID, msg)
 		}
 	}
 }
