@@ -9,8 +9,8 @@ import (
 )
 
 type registerReq struct {
-	client types.IClient
-	rooms  []string
+	client   types.IClient
+	channels []string
 }
 
 type Options struct {
@@ -23,7 +23,7 @@ type Hub struct {
 
 	clients        map[string]types.IClient
 	byConnectionID map[string]map[string]types.IClient
-	rooms          map[string]map[string]types.IClient
+	channels       map[string]map[string]types.IClient
 
 	logger types.ILogger
 
@@ -56,7 +56,7 @@ func NewWithOptions(logger types.ILogger, opts Options) *Hub {
 	return &Hub{
 		clients:        make(map[string]types.IClient),
 		byConnectionID: make(map[string]map[string]types.IClient),
-		rooms:          make(map[string]map[string]types.IClient),
+		channels:       make(map[string]map[string]types.IClient),
 
 		logger: logger,
 
@@ -70,7 +70,7 @@ func NewWithOptions(logger types.ILogger, opts Options) *Hub {
 		broadcastWorkers: workers,
 	}
 }
-func (h *Hub) registerClient(c types.IClient, rooms []string) {
+func (h *Hub) registerClient(c types.IClient, channels []string) {
 	clientID := c.ID()
 	connectionID := c.ConnectionID()
 
@@ -82,19 +82,19 @@ func (h *Hub) registerClient(c types.IClient, rooms []string) {
 
 	h.byConnectionID[connectionID][clientID] = c
 
-	for _, roomID := range rooms {
-		if h.rooms[roomID] == nil {
-			h.rooms[roomID] = make(map[string]types.IClient)
+	for _, channel := range channels {
+		if h.channels[channel] == nil {
+			h.channels[channel] = make(map[string]types.IClient)
 		}
 
-		h.rooms[roomID][clientID] = c
+		h.channels[channel][clientID] = c
 	}
 
 	h.logger.Info(fmt.Sprintf(
-		"client registered: connectionID=%s client=%s rooms=%v",
+		"client registered: connectionID=%s client=%s channel=%v",
 		connectionID,
 		clientID,
-		rooms,
+		channels,
 	))
 }
 
@@ -112,11 +112,11 @@ func (h *Hub) unregisterClient(c types.IClient) {
 		}
 	}
 
-	for roomID, roomClients := range h.rooms {
-		delete(roomClients, clientID)
+	for channel, channelClients := range h.channels {
+		delete(channelClients, clientID)
 
-		if len(roomClients) == 0 {
-			delete(h.rooms, roomID)
+		if len(channelClients) == 0 {
+			delete(h.channels, channel)
 		}
 	}
 
@@ -126,8 +126,8 @@ func (h *Hub) unregisterClient(c types.IClient) {
 		clientID,
 	))
 }
-func (h *Hub) Register(c types.IClient, rooms []string) {
-	h.register <- registerReq{client: c, rooms: rooms}
+func (h *Hub) Register(c types.IClient, channels []string) {
+	h.register <- registerReq{client: c, channels: channels}
 }
 
 func (h *Hub) Unregister(c types.IClient) { h.unregister <- c }
@@ -196,7 +196,7 @@ func (h *Hub) Run() {
 
 		case req := <-h.register:
 			h.mu.Lock()
-			h.registerClient(req.client, req.rooms)
+			h.registerClient(req.client, req.channels)
 			h.mu.Unlock()
 
 		case c := <-h.unregister:
@@ -218,29 +218,29 @@ func (h *Hub) cleanup() {
 	}
 	h.clients = make(map[string]types.IClient)
 	h.byConnectionID = make(map[string]map[string]types.IClient)
-	h.rooms = make(map[string]map[string]types.IClient)
+	h.channels = make(map[string]map[string]types.IClient)
 }
 
-func (h *Hub) JoinRoom(connectionID, roomID string) {
+func (h *Hub) JoinChannel(connectionID, channel string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.rooms[roomID] == nil {
-		h.rooms[roomID] = make(map[string]types.IClient)
+	if h.channels[channel] == nil {
+		h.channels[channel] = make(map[string]types.IClient)
 	}
 	for _, c := range h.byConnectionID[connectionID] {
-		h.rooms[roomID][c.ID()] = c
+		h.channels[channel][c.ID()] = c
 	}
 }
 
-func (h *Hub) LeaveRoom(connectionID, roomID string) {
+func (h *Hub) LeaveRoom(connectionID, channel string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if set := h.rooms[roomID]; set != nil {
+	if set := h.channels[channel]; set != nil {
 		for _, c := range h.byConnectionID[connectionID] {
 			delete(set, c.ID())
 		}
 		if len(set) == 0 {
-			delete(h.rooms, roomID)
+			delete(h.channels, channel)
 		}
 	}
 }

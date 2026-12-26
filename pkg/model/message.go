@@ -3,10 +3,10 @@ package model
 import "encoding/json"
 
 type Message struct {
-	RoomID   string          `json:"room_id,omitempty"`
-	TargetID string          `json:"target_id,omitempty"`
-	Except   string          `json:"except,omitempty"`
-	Payload  json.RawMessage `json:"payload,omitempty"`
+	Channel string          `json:"channel,omitempty"`
+	Target  string          `json:"target,omitempty"`
+	Except  string          `json:"except,omitempty"`
+	Payload json.RawMessage `json:"payload,omitempty"`
 }
 
 func (m *Message) ToJSON() ([]byte, error) {

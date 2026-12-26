@@ -17,20 +17,20 @@ func (h *Hub) handleBroadcast(data []byte) {
 		return
 	}
 	h.logger.Info(fmt.Sprintf(
-		"[BROADCAST] ROUTING | target=%s room=%s except=%s",
-		msg.TargetID,
-		msg.RoomID,
+		"[BROADCAST] ROUTING | target=%s channel=%s except=%s",
+		msg.Target,
+		msg.Channel,
 		msg.Except,
 	))
-	if msg.TargetID != "" {
-		h.broadcastToConnectionID(msg.TargetID, data)
+	if msg.Target != "" {
+		h.broadcastToConnectionID(msg.Target, data)
 		return
 	}
-	if msg.RoomID != "" {
+	if msg.Channel != "" {
 		if msg.Except != "" {
-			h.broadcastRoomExcept(msg.RoomID, msg.Except, data)
+			h.broadcastChannelExcept(msg.Channel, msg.Except, data)
 		} else {
-			h.broadcastRoom(msg.RoomID, data)
+			h.broadcastChannel(msg.Channel, data)
 		}
 		return
 	}
@@ -80,9 +80,9 @@ func (h *Hub) broadcastAllExcept(exceptConnectionID string, data []byte) {
 	}
 }
 
-func (h *Hub) broadcastRoom(roomID string, data []byte) {
+func (h *Hub) broadcastChannel(channel string, data []byte) {
 	h.mu.RLock()
-	set := h.rooms[roomID]
+	set := h.channels[channel]
 	clients := make([]types.IClient, 0, len(set))
 	for _, c := range set {
 		clients = append(clients, c)
@@ -93,9 +93,9 @@ func (h *Hub) broadcastRoom(roomID string, data []byte) {
 	}
 }
 
-func (h *Hub) broadcastRoomExcept(roomID, exceptConnectionID string, data []byte) {
+func (h *Hub) broadcastChannelExcept(channel, exceptConnectionID string, data []byte) {
 	h.mu.RLock()
-	set := h.rooms[roomID]
+	set := h.channels[channel]
 	clients := make([]types.IClient, 0, len(set))
 	for _, c := range set {
 		if c.ConnectionID() != exceptConnectionID {

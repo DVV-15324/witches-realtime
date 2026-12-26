@@ -39,17 +39,27 @@ func (s *Server) Handler() http.HandlerFunc {
 			return
 		}
 
-		roomsStr := r.URL.Query().Get("rooms")
-		var rooms []string
-		if roomsStr != "" {
-			for _, r := range strings.Split(roomsStr, ",") {
+		channelsStr := r.URL.Query().Get("channels")
+		var channels []string
+		if channelsStr != "" {
+			for _, r := range strings.Split(channelsStr, ",") {
 				trimmed := strings.TrimSpace(r)
 				if trimmed != "" {
-					rooms = append(rooms, trimmed)
+					channels = append(channels, trimmed)
 				}
 			}
 		}
+		typesStr := r.URL.Query().Get("types")
+		var eventTypes []string
 
+		if typesStr != "" {
+			for _, t := range strings.Split(typesStr, ",") {
+				trimmed := strings.TrimSpace(t)
+				if trimmed != "" {
+					eventTypes = append(eventTypes, trimmed)
+				}
+			}
+		}
 		conn, err := s.upgrader.Upgrade(w, r, nil)
 		if err != nil {
 			s.logger.Error(fmt.Sprintf("upgrade: %v", err))
@@ -68,11 +78,11 @@ func (s *Server) Handler() http.HandlerFunc {
 			}
 		}
 		c := client.New(clientID, connectionID, conn, onMessage, s.logger)
-		s.hub.Register(c, rooms)
+		s.hub.Register(c, channels)
 
 		go c.WritePump()
 		go c.ReadPump(s.hub.Unregister)
 
-		s.logger.Info(fmt.Sprintf("WS connected: connectionID=%s client=%s rooms=%v", connectionID, clientID, rooms))
+		s.logger.Info(fmt.Sprintf("WS connected: connectionID=%s client=%s channels=%v", connectionID, clientID, channels))
 	}
 }
