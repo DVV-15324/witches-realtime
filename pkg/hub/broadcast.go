@@ -23,7 +23,15 @@ func (h *Hub) handleBroadcast(data []byte) {
 		msg.Except,
 	))
 	if msg.Target != "" {
-		h.broadcastToConnectionID(msg.Target, data)
+		if msg.Channel != "" {
+			h.broadcastToConnectionChannel(
+				msg.Target,
+				msg.Channel,
+				data,
+			)
+		} else {
+			h.broadcastToConnectionID(msg.Target, data)
+		}
 		return
 	}
 	if msg.Channel != "" {
@@ -104,6 +112,30 @@ func (h *Hub) broadcastChannelExcept(channel, exceptConnectionID string, data []
 	}
 	h.mu.RUnlock()
 	for _, c := range clients {
+		_ = c.Send(data)
+	}
+}
+func (h *Hub) broadcastToConnectionChannel(
+	connectionID string,
+	channel string,
+	data []byte,
+) {
+	h.mu.RLock()
+
+	connectionClients := h.byConnectionID[connectionID]
+	channelClients := h.channels[channel]
+
+	targets := make([]types.IClient, 0)
+
+	for clientID, c := range connectionClients {
+		if _, subscribed := channelClients[clientID]; subscribed {
+			targets = append(targets, c)
+		}
+	}
+
+	h.mu.RUnlock()
+
+	for _, c := range targets {
 		_ = c.Send(data)
 	}
 }
